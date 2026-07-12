@@ -6,6 +6,7 @@ import { Observable } from 'rxjs';
 export interface AskOptions {
   system?: string;
   temperature?: number;
+  stopSequences?: string[];
 }
 
 @Injectable()
@@ -59,6 +60,7 @@ export class ClaudeService implements OnModuleInit {
       max_tokens: 1024,
       system: options.system,
       temperature: options.temperature ?? 1.0,
+      stop_sequences: options.stopSequences,
       messages: this.conversations.get(conversationId) ?? [],
     });
 
@@ -90,6 +92,7 @@ export class ClaudeService implements OnModuleInit {
         max_tokens: 1024,
         system: options.system,
         temperature: options.temperature ?? 1.0,
+        stop_sequences: options.stopSequences,
         messages: this.conversations.get(conversationId) ?? [],
       });
 

@@ -14,14 +14,17 @@ class AskDto {
   prompt: string = '';
   system?: string;
   temperature?: number;
+  stopSequences?: string[];
 }
 
 class AskStreamQuery {
   conversationId: string = '';
   prompt: string = '';
   system?: string;
-  // Query params always arrive as strings — parsed to a number in the handler.
+  // Query params always arrive as strings — parsed in the handler.
   temperature?: string;
+  // Comma-separated, e.g. ?stopSequences=###,END
+  stopSequences?: string;
 }
 
 @Controller('claude')
@@ -36,6 +39,7 @@ export class ClaudeController {
       {
         system: body.system,
         temperature: body.temperature,
+        stopSequences: body.stopSequences,
       },
     );
     return { reply };
@@ -48,6 +52,9 @@ export class ClaudeController {
     return this.claudeService.askStream(query.conversationId, query.prompt, {
       system: query.system,
       temperature: query.temperature ? Number(query.temperature) : undefined,
+      stopSequences: query.stopSequences
+        ? query.stopSequences.split(',').map((s) => s.trim())
+        : undefined,
     });
   }
 }
