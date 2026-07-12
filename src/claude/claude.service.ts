@@ -1,6 +1,7 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, MessageEvent, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Anthropic from '@anthropic-ai/sdk';
+import { Observable } from 'rxjs';
 
 export interface AskOptions {
   system?: string;
@@ -69,5 +70,46 @@ export class ClaudeService implements OnModuleInit {
     this.saveAssistantMessage(conversationId, reply);
 
     return reply;
+  }
+
+  /**
+   * Same as `ask`, but emits each text chunk as it arrives instead of
+   * waiting for the full response. The full reply is still persisted to
+   * history once streaming finishes.
+   */
+  askStream(
+    conversationId: string,
+    prompt: string,
+    options: AskOptions = {},
+  ): Observable<MessageEvent> {
+    this.saveUserMessage(conversationId, prompt);
+
+    return new Observable<MessageEvent>((subscriber) => {
+      const stream = this.client.messages.stream({
+        model: this.model,
+        max_tokens: 1024,
+        system: options.system,
+        temperature: options.temperature ?? 1.0,
+        messages: this.conversations.get(conversationId) ?? [],
+      });
+
+      stream.on('text', (delta) => {
+        subscriber.next({ data: delta });
+      });
+
+      stream
+        .finalMessage()
+        .then((message) => {
+          this.logger.debug(JSON.stringify(message, null, 2));
+
+          const textBlock = message.content.find(
+            (block) => block.type === 'text',
+          );
+          this.saveAssistantMessage(conversationId, textBlock?.text ?? '');
+
+          subscriber.complete();
+        })
+        .catch((error: unknown) => subscriber.error(error));
+    });
   }
 }

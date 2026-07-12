@@ -1,4 +1,12 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  MessageEvent,
+  Post,
+  Query,
+  Sse,
+} from '@nestjs/common';
+import { Observable } from 'rxjs';
 import { ClaudeService } from './claude.service';
 
 class AskDto {
@@ -6,6 +14,14 @@ class AskDto {
   prompt: string = '';
   system?: string;
   temperature?: number;
+}
+
+class AskStreamQuery {
+  conversationId: string = '';
+  prompt: string = '';
+  system?: string;
+  // Query params always arrive as strings — parsed to a number in the handler.
+  temperature?: string;
 }
 
 @Controller('claude')
@@ -23,5 +39,15 @@ export class ClaudeController {
       },
     );
     return { reply };
+  }
+
+  // SSE is GET-only (the browser's native EventSource can't send a POST body),
+  // so params travel as query string here instead of a JSON body.
+  @Sse('ask-stream')
+  askStream(@Query() query: AskStreamQuery): Observable<MessageEvent> {
+    return this.claudeService.askStream(query.conversationId, query.prompt, {
+      system: query.system,
+      temperature: query.temperature ? Number(query.temperature) : undefined,
+    });
   }
 }
